@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GHOSTFACE GAMES</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
+
+    :root {
+      --accent: #67e8f9;
+      --ai-purple: #c084fc;
+      --glow: 0 0 50px var(--accent);
+      --glow-heavy: 0 0 80px var(--accent);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      background: #000000;
+      color: white;
+      position: relative;
+    }
+
+    .bg-layer {
+      position: fixed;
+      inset: 0;
+      background: #000000;
+      z-index: -3;
+    }
+
+    #particle-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      pointer-events: none;
+      opacity: 0.85;
+    }
+
+    .browser-bar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 68px;
+      background: rgba(10, 10, 12, 0.96);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      display: flex;
+      align-items: center;
+      padding: 0 24px;
+      z-index: 100;
+      box-shadow: 0 4px 30px rgba(0,0,0,0.5);
+    }
+
+    .traffic-lights { display: flex; gap: 8px; }
+    .light { width: 13px; height: 13px; border-radius: 50%; }
+    .red { background: #ff5f57; }
+    .yellow { background: #ffbd2e; }
+    .green { background: #28c940; }
+
+    .menu-btn {
+      font-size: 28px;
+      cursor: pointer;
+      padding: 8px 14px;
+      border-radius: 10px;
+      transition: all 0.3s ease;
+    }
+    .menu-btn:hover { background: rgba(103, 232, 249, 0.2); color: var(--accent); }
+
+    .dashboard {
+      position: fixed;
+      top: 68px; left: 0;
+      width: 280px;
+      height: calc(100vh - 68px);
+      background: rgba(10, 10, 12, 0.95);
+      backdrop-filter: blur(25px);
+      border-right: 1px solid rgba(255,255,255,0.12);
+      transition: all 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+      padding-top: 30px;
+      z-index: 90;
+      transform: translateX(-100%);
+      overflow-y: auto;
+    }
+    .dashboard.open { transform: translateX(0); }
+
+    .dashboard-header {
+      padding: 0 32px 24px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+    }
+
+    .dashboard-item {
+      display: block;
+      padding: 18px 32px;
+      color: white;
+      text-decoration: none;
+      font-weight: 500;
+      transition: all 0.3s ease;
+    }
+    .dashboard-item:hover {
+      background: rgba(103, 232, 249, 0.25);
+      color: var(--accent);
+      padding-left: 42px;
+    }
+    .dashboard-item.active {
+      background: rgba(103, 232, 249, 0.35);
+      color: var(--accent);
+      border-left: 5px solid var(--accent);
+    }
+
+    .main-content {
+      margin-top: 68px;
+      height: calc(100vh - 68px);
+      transition: margin-left 0.4s ease;
+      overflow: auto;
+      padding: 40px 20px;
+    }
+    .main-content.shifted { margin-left: 280px; }
+
+    /* All Pages */
+    .proxy-container, .ai-container, .game-container, .settings-container, .chat-container {
+      display: none;
+    }
+
+    .proxy-container { max-width: 720px; margin: 120px auto 0; text-align: center; }
+
+    .search-box { position: relative; margin-bottom: 30px; }
+    .search-box .icon {
+      position: absolute;
+      left: 28px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 22px;
+      pointer-events: none;
+    }
+    .search-box input {
+      width: 100%; padding: 24px 28px 24px 68px; font-size: 20px;
+      border: none; border-radius: 9999px; background: rgba(255,255,255,0.08);
+      backdrop-filter: blur(30px); color: white; border: 2px solid rgba(103, 232, 249, 0.3);
+      box-shadow: var(--glow), 0 15px 50px rgba(0,0,0,0.4);
+      transition: all 0.3s ease;
+    }
+    .search-box input:focus {
+      outline: none; background: rgba(255,255,255,0.15); border-color: var(--accent);
+      box-shadow: 0 0 70px var(--glow-heavy); transform: scale(1.02);
+    }
+
+    .engine-buttons {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+    .engine-btn {
+      padding: 10px 24px;
+      font-size: 14px;
+      background: rgba(255,255,255,0.1);
+      box-shadow: none;
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+    .engine-btn.active {
+      background: var(--accent);
+      color: #000;
+      border-color: var(--accent);
+    }
+
+    .btn-group {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      padding: 16px 40px; font-size: 16px; font-weight: 600; border: none;
+      border-radius: 9999px; background: linear-gradient(45deg, var(--accent), #6366f1);
+      color: white; cursor: pointer; transition: all 0.3s ease;
+      box-shadow: 0 10px 30px rgba(103, 232, 249, 0.25);
+    }
+    button:hover { transform: translateY(-3px) scale(1.04); box-shadow: 0 16px 40px rgba(103, 232, 249, 0.4); }
+
+    /* AI Page */
+    .ai-container {
+      max-width: 820px;
+      margin: 40px auto 0;
+      flex-direction: column;
+      height: calc(100vh - 160px);
+    }
+
+    /* Games Portal Page */
+    .game-container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding-bottom: 60px;
+    }
+    .gp-hero { margin-bottom: 24px; }
+    .gp-hero h1 { font-family: 'Space Grotesk', sans-serif; font-size: 42px; color: var(--accent); margin-bottom: 8px; }
+    .gp-toc { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 16px 0; }
+    .gp-toc a {
+      display: inline-block; padding: 6px 14px; border-radius: 999px;
+      background: #1d1d21; color: #f3f3f0; text-decoration: none; font-size: 14px;
+      border: 1px solid #2b2b31;
+    }
+    .gp-toc a:hover { border-color: var(--accent); color: var(--accent); }
+    .gp-section { padding: 24px 0 8px; border-top: 1px solid #2b2b31; margin-top: 20px; }
+    .gp-section h2 { font-size: 22px; margin-bottom: 14px; }
+    .gp-section h2 span { color: #a8a8b0; font-size: 15px; font-weight: 500; }
+    .gp-cards {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 12px; list-style: none; margin: 0; padding: 0;
+    }
+    .gp-cards a {
+      display: flex; flex-direction: column; height: 100%; border-radius: 12px;
+      overflow: hidden; background: #141417; border: 1px solid #2b2b31;
+      text-decoration: none; color: #f3f3f0; transition: border-color 0.2s;
+    }
+    .gp-cards a:hover { border-color: var(--accent); }
+    .gp-cards img { width: 100%; height: auto; aspect-ratio: 16/9; object-fit: cover; background: #1d1d21; }
+    .gp-cards b { padding: 8px 10px 2px; font-size: 14px; line-height: 1.3; }
+    .gp-cards small { padding: 0 10px 10px; color: #a8a8b0; font-size: 12px; }
+    .gp-links { columns: 4 200px; column-gap: 24px; list-style: none; padding: 0; margin: 16px 0 0; font-size: 14px; }
+    .gp-links li { break-inside: avoid; padding: 4px 0; }
+    .gp-links a { color: #f3f3f0; text-decoration: none; }
+    .gp-links a:hover { color: var(--accent); text-decoration: underline; }
+    .gp-more a { color: var(--accent); font-weight: 600; text-decoration: none; display: inline-block; margin-top: 12px; }
+    .gp-more a:hover { text-decoration: underline; }
+
+    /* Settings Page */
+    .settings-container {
+      max-width: 720px;
+      margin: 60px auto 0;
+      padding: 40px;
+      background: rgba(20, 20, 24, 0.9);
+      border-radius: 24px;
+      border: 1px solid rgba(103, 232, 249, 0.2);
+    }
+
+    /* Chat Page */
+    .chat-container {
+      max-width: 1000px;
+      margin: 40px auto 0;
+      height: calc(100vh - 160px);
+      background: rgba(20, 20, 24, 0.9);
+      border-radius: 24px;
+      overflow: hidden;
+      border: 1px solid rgba(192, 132, 252, 0.3);
+    }
+
+    #results {
+      display: none;
+      position: fixed;
+      top: 68px;
+      left: 0;
+      width: 100%;
+      height: calc(100vh - 68px);
+      border: none;
+      background: #fff;
+      z-index: 50;
+    }
+
+    .close-results {
+      position: fixed;
+      top: 85px; right: 30px; z-index: 60;
+      padding: 12px 24px;
+      background: rgba(239, 68, 68, 0.95);
+      color: white;
+      border: none;
+      border-radius: 9999px;
+      cursor: pointer;
+      font-weight: 600;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    }
+
+    .bubbles { position: fixed; inset: 0; pointer-events: none; z-index: -3; }
+    .bubbles span {
+      position: absolute;
+      bottom: -60px;
+      background: rgba(103, 232, 249, 0.12);
+      border-radius: 50%;
+      animation: rise linear infinite;
+      box-shadow: 0 0 25px var(--accent);
+    }
+    @keyframes rise {
+      0% { transform: translateY(0) scale(1); opacity: 0.8; }
+      100% { transform: translateY(-140vh) scale(0.4); opacity: 0; }
+    }
+
+    /* Sign-In Overlay */
+    #auth-overlay {
+      position: fixed;
+      inset: 0;
+      background: #000000;
+      z-index: 200;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .auth-box {
+      width: 100%;
+      max-width: 400px;
+      background: #111114;
+      border: 1px solid rgba(103, 232, 249, 0.25);
+      border-radius: 20px;
+      padding: 36px 28px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
+    }
+    .auth-box h2 {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 26px;
+      letter-spacing: 2px;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+    .auth-box p {
+      color: #94a3b8;
+      font-size: 14px;
+      margin-bottom: 24px;
+    }
+    .auth-box input {
+      width: 100%;
+      padding: 14px 18px;
+      margin-bottom: 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: #1a1a1f;
+      color: white;
+      font-size: 15px;
+      outline: none;
+    }
+    .auth-box input:focus {
+      border-color: var(--accent);
+    }
+    .auth-error {
+      color: #f87171;
+      font-size: 13px;
+      margin-bottom: 12px;
+      min-height: 18px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Sign-In Page -->
+  <div id="auth-overlay">
+    <div class="auth-box">
+      <h2>GHOSTFACE GAMES</h2>
+      <p id="auth-subtitle">Sign in to continue. Your account is saved locally.</p>
+      <div class="auth-error" id="auth-error"></div>
+      <input type="text" id="auth-username" placeholder="Username" autocomplete="username">
+      <input type="password" id="auth-password" placeholder="Password" autocomplete="current-password"
+             onkeypress="if(event.key==='Enter') handleAuth()">
+      <button onclick="handleAuth()" style="width:100%; margin-top:6px;">Sign In / Create Account</button>
+    </div>
+  </div>
+
+  <div class="bg-layer"></div>
+
+  <!-- Top Bar -->
+  <div class="browser-bar">
+    <div class="menu-btn" onclick="toggleDashboard()">☰</div>
+    <div class="traffic-lights">
+      <div class="light red"></div>
+      <div class="light yellow"></div>
+      <div class="light green"></div>
+    </div>
+  </div>
+
+  <!-- Dashboard -->
+  <div class="dashboard" id="dashboard">
+    <div class="dashboard-header">Navigation</div>
+    <a href="#" onclick="goToProxy(); toggleDashboard()" class="dashboard-item active" id="proxy-link">🔗 Proxy Browser</a>
+    <a href="#" onclick="goToAI(); toggleDashboard()" class="dashboard-item" id="ai-link">✨ AI Assistant</a>
+    <a href="#" onclick="goToGame(); toggleDashboard()" class="dashboard-item" id="game-link">🎮 Games</a>
+    <a href="#" onclick="goToChat(); toggleDashboard()" class="dashboard-item" id="chat-link">💬 Community Chat</a>
+    <a href="#" onclick="goToSettings(); toggleDashboard()" class="dashboard-item" id="settings-link">⚙️ Settings</a>
+  </div>
+
+  <!-- Main Content -->
+  <div class="main-content" id="main-content">
+
+    <!-- Proxy (Homepage) -->
+    <div class="proxy-container" id="proxy-container">
+      <h2 style="font-size: 40px; margin-bottom: 40px; font-family: 'Cinzel', Georgia, serif; letter-spacing: 3px; color: var(--accent);">GHOSTFACE GAMES</h2>
+      <div class="search-box">
+        <span class="icon">🔍</span>
+        <input type="text" id="searchInput" placeholder="Search the web or paste a URL..."
+               onkeypress="if(event.key === 'Enter') performSearch()">
+      </div>
+      <div class="engine-buttons">
+        <button class="engine-btn active" data-engine="bing">Bing</button>
+        <button class="engine-btn" data-engine="google">Google</button>
+        <button class="engine-btn" data-engine="ddg">DuckDuckGo</button>
+      </div>
+      <div class="btn-group">
+        <button onclick="performSearch()">Search Web</button>
+        <button onclick="goToURL()" style="background: linear-gradient(45deg, var(--accent), #06b6d4);">Go to URL</button>
+      </div>
+    </div>
+
+    <!-- AI Assistant -->
+    <div class="ai-container" id="ai-container">
+      <div style="text-align:center; margin-bottom:20px;">
+        <h2>✨ AI Assistant</h2>
+        <p style="color:#a8a8b0;">Powered by advanced AI • Ask me anything</p>
+      </div>
+      <div id="chatBox" style="flex:1; background:rgba(20,20,24,0.85); border-radius:20px; padding:25px; overflow-y:auto; margin-bottom:20px; border:1px solid rgba(192,132,252,0.25);">
+        <div style="margin-bottom:12px;"><b>AI:</b> Hi! I'm a real AI helper. What can I do for you today?</div>
+      </div>
+      <div style="display:flex; gap:12px;">
+        <input type="text" id="aiInput" placeholder="Type your message..."
+               onkeypress="if(event.key==='Enter') sendAIMessage()"
+               style="flex:1; padding:16px 24px; border-radius:9999px; background:rgba(255,255,255,0.09); border:2px solid rgba(192,132,252,0.4); color:white;">
+        <button onclick="sendAIMessage()">Send</button>
+      </div>
+    </div>
+
+    <!-- Games (Ghostface GamePortal) -->
+    <div class="game-container" id="game-container">
+      <div class="gp-hero">
+        <h1 style="font-family: 'Cinzel', Georgia, serif; letter-spacing: 2px;">Ghostface GamePortal</h1>
+        <p style="color:#a8a8b0; max-width:72ch; margin-bottom:10px;">320 games you can play, welcome to GHOSTFACE GAMEPORTAL, made by ghostface and his friends, basically this is just a huge collection of games i have found and spat onto one website, some might not work just saying though, and shoutout to <a href="https://gamehood.uk/" onclick="return openGame(this.href)" style="color:var(--accent);">GameHood</a>.</p>
+        <p style="color:#94a3b8; font-size:13px;">WARNING some gams might not be playabale</p>
+        <ul class="gp-toc">
+          <li><a href="#gp-top">Most played</a></li>
+          <li><a href="#gp-open-world">Open world and GTA games</a></li>
+          <li><a href="#gp-shooter">Shooting games and FPS</a></li>
+          <li><a href="#gp-racing">Racing games</a></li>
+          <li><a href="#gp-sports">Sports and football games</a></li>
+        </ul>
+      </div>
+
+      <div class="gp-section" id="gp-top">
+        <h2>Most played unblocked games</h2>
+        <ul class="gp-cards">
+          <li><a href="https://gamehood.uk/games/gta-5/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/gta-5.webp" alt="" loading="lazy"><b>GTA 5 unblocked</b><small>PC · 2013</small></a></li>
+          <li><a href="https://gamehood.uk/games/grand-theft-auto-san-andreas/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/grand-theft-auto-san-andreas.webp" alt="" loading="lazy"><b>GTA San Andreas unblocked</b><small>PC · 2004</small></a></li>
+          <li><a href="https://gamehood.uk/games/gta-vc/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/gta-vc.webp" alt="" loading="lazy"><b>GTA Vice City unblocked</b><small>PC · 2002</small></a></li>
+          <li><a href="https://gamehood.uk/games/tekken-6-online/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/tekken-6-online.webp" alt="" loading="lazy"><b>Tekken 6 unblocked</b><small>2007</small></a></li>
+          <li><a href="https://gamehood.uk/games/nfs-most-wanted/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/nfs-most-wanted.webp" alt="" loading="lazy"><b>NFS Most Wanted unblocked</b><small>PC · 2005</small></a></li>
+          <li><a href="https://gamehood.uk/games/bo1-zombies/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/bo1-zombies.webp" alt="" loading="lazy"><b>Black Ops Zombies unblocked</b><small>PC · 2010</small></a></li>
+          <li><a href="https://gamehood.uk/games/counter-strike/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/counter-strike.webp" alt="" loading="lazy"><b>CS 1.6 unblocked</b><small>PC · 2003</small></a></li>
+          <li><a href="https://gamehood.uk/games/the-simpsons-hit-and-run/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/the-simpsons-hit-and-run.webp" alt="" loading="lazy"><b>The Simpsons: Hit &amp; Run unblocked</b><small>PC · 2003</small></a></li>
+          <li><a href="https://gamehood.uk/games/halo-ce/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/halo-ce.webp" alt="" loading="lazy"><b>Halo: Combat Evolved unblocked</b><small>PC · 2001</small></a></li>
+          <li><a href="https://gamehood.uk/games/tekken-3/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/tekken-3.webp" alt="" loading="lazy"><b>Tekken 3 unblocked</b><small>PlayStation · 1997</small></a></li>
+          <li><a href="https://gamehood.uk/games/eaglercraft/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/eaglercraft.webp" alt="" loading="lazy"><b>Eaglercraft (Minecraft 1.8.8 &amp; 1.5.2) unblocked</b><small>PC · 2024</small></a></li>
+          <li><a href="https://gamehood.uk/games/stronghold-crusader/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/stronghold-crusader.webp" alt="" loading="lazy"><b>Stronghold Crusader unblocked</b><small>PC · 2002</small></a></li>
+          <li><a href="https://gamehood.uk/games/super-mario/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/super-mario.webp" alt="" loading="lazy"><b>Super Mario Bros. unblocked</b><small>NES · 1985</small></a></li>
+          <li><a href="https://gamehood.uk/games/pes-2017-online/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/pes-2017-online.webp" alt="" loading="lazy"><b>PES 2017 unblocked</b></a></li>
+          <li><a href="https://gamehood.uk/games/command-and-conquer-red-alert-2/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/command-and-conquer-red-alert-2.webp" alt="" loading="lazy"><b>Command &amp; Conquer: Red Alert 2 unblocked</b><small>PC · 2000</small></a></li>
+          <li><a href="https://gamehood.uk/games/gta-6/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/gta-6.webp" alt="" loading="lazy"><b>Grand Theft Auto VI unblocked</b><small>PC · 2026</small></a></li>
+          <li><a href="https://gamehood.uk/games/half-life/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/half-life.webp" alt="" loading="lazy"><b>Half-Life unblocked</b><small>PC · 1998</small></a></li>
+          <li><a href="https://gamehood.uk/games/skate-3/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/skate-3.webp" alt="" loading="lazy"><b>Skate 3 Fan Game unblocked</b><small>2010</small></a></li>
+          <li><a href="https://gamehood.uk/games/gta-iv/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/gta-iv.webp" alt="" loading="lazy"><b>GTA 4 unblocked</b><small>PC · 2008</small></a></li>
+          <li><a href="https://gamehood.uk/games/wwe-2k14-online/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/wwe-2k14-online.webp" alt="" loading="lazy"><b>WWE 2K14 unblocked</b><small>2013</small></a></li>
+          <li><a href="https://gamehood.uk/games/doom/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/doom.webp" alt="" loading="lazy"><b>DOOM unblocked</b><small>PC · 1993</small></a></li>
+          <li><a href="https://gamehood.uk/games/dbz-bt3/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/dbz-bt3.webp" alt="" loading="lazy"><b>Dragon Ball Z: Budokai Tenkaichi 3 unblocked</b><small>2007</small></a></li>
+          <li><a href="https://gamehood.uk/games/fifa-14-web-online/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/fifa-14-web-online.webp" alt="" loading="lazy"><b>FIFA 14 unblocked</b><small>2013</small></a></li>
+          <li><a href="https://gamehood.uk/games/god-of-war/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/god-of-war.webp" alt="" loading="lazy"><b>God Of War unblocked</b><small>2005</small></a></li>
+        </ul>
+      </div>
+
+      <div class="gp-section" id="gp-open-world">
+        <h2>Unblocked open world and gta games <span>37</span></h2>
+        <ul class="gp-cards">
+          <li><a href="https://gamehood.uk/games/gta-chinatown/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/gta-chinatown.webp" alt="" loading="lazy"><b>Grand Theft Auto: Chinatown Wars unblocked</b><small>2009</small></a></li>
+          <li><a href="https://gamehood.uk/games/gta-vice-city-wasm/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/gta-vice-city-wasm.webp" alt="" loading="lazy"><b>GTA Vice City (WASM) unblocked</b><small>PC · 2002</small></a></li>
+          <li><a href="https://gamehood.uk/games/gta-v-enhanced/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/gta-v-enhanced.webp" alt="" loading="lazy"><b>GTA V Enhanced unblocked</b><small>PC · 2013</small></a></li>
+          <li><a href="https://gamehood.uk/games/gta-v-v1/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/gta-v-v1.webp" alt="" loading="lazy"><b>GTA V v1 unblocked</b><small>PC</small></a></li>
+          <li><a href="https://gamehood.uk/games/grand-theft-auto-iii/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/grand-theft-auto-iii.webp" alt="" loading="lazy"><b>Grand Theft Auto III unblocked</b><small>PC · 2001</small></a></li>
+          <li><a href="https://gamehood.uk/games/grand-theft-auto-vice-city/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/grand-theft-auto-vice-city.webp" alt="" loading="lazy"><b>Grand Theft Auto: Vice City unblocked</b><small>PC · 2002</small></a></li>
+          <li><a href="https://gamehood.uk/games/lego-island/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/lego-island.webp" alt="" loading="lazy"><b>LEGO Island unblocked</b><small>PC · 1997</small></a></li>
+          <li><a href="https://gamehood.uk/games/minecraft-1-8-8-eaglercraftx/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/minecraft-1-8-8-eaglercraftx.webp" alt="" loading="lazy"><b>Minecraft 1.8.8 (EaglercraftX) unblocked</b><small>PC · 2011</small></a></li>
+        </ul>
+        <ul class="gp-links">
+          <li><a href="https://gamehood.uk/games/gta-5/" onclick="return openGame(this.href)">GTA 5 unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/grand-theft-auto-san-andreas/" onclick="return openGame(this.href)">GTA San Andreas unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/gta-vc/" onclick="return openGame(this.href)">GTA Vice City unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/the-simpsons-hit-and-run/" onclick="return openGame(this.href)">The Simpsons: Hit &amp; Run unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/gta-6/" onclick="return openGame(this.href)">Grand Theft Auto VI unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/gta-iv/" onclick="return openGame(this.href)">GTA 4 unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/taipei-gta/" onclick="return openGame(this.href)">Taipei GTA unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/grandv-v2/" onclick="return openGame(this.href)">GrandV V2 unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/gta2-in-your-browser/" onclick="return openGame(this.href)">GTA2 unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/fallout-nevada-and-sonora/" onclick="return openGame(this.href)">Fallout Nevada &amp; Sonora unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/the-warriors-online/" onclick="return openGame(this.href)">The Warriors unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/spider-man-2-online/" onclick="return openGame(this.href)">Spider-Man 2 unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/pokemon-park-tycoon-on-spawn/" onclick="return openGame(this.href)">Pokémon Park Tycoon on Spawn unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/urban-chaos-play-in-your-browser/" onclick="return openGame(this.href)">Urban Chaos unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/og-gta-v-website/" onclick="return openGame(this.href)">OG GTA V Website unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/gta-san-andreas-multiplayer/" onclick="return openGame(this.href)">GTA San Andreas Multiplayer unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/mine64-built-for-nintendo-64/" onclick="return openGame(this.href)">Mine64 — built for Nintendo 64 unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/driver/" onclick="return openGame(this.href)">Driver unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/minecraft-story-mode-wasm-edition/" onclick="return openGame(this.href)">Minecraft: Story Mode Wasm Edition unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/gta-liberty-city-stories/" onclick="return openGame(this.href)">GTA: Liberty City Stories unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/driv3r/" onclick="return openGame(this.href)">Driv3r unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/gta-vice-city-stories/" onclick="return openGame(this.href)">GTA: Vice City Stories unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/bully/" onclick="return openGame(this.href)">BULLY unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/true-crime-new-york-city/" onclick="return openGame(this.href)">True Crime: New York City unblocked</a></li>
+        </ul>
+        <p class="gp-more"><a href="https://gamehood.uk/categories/open-world/" onclick="return openGame(this.href)">All 37 open world and gta games on GameHood →</a></p>
+      </div>
+
+      <div class="gp-section" id="gp-shooter">
+        <h2>Unblocked shooting games and fps games <span>67</span></h2>
+        <ul class="gp-cards">
+          <li><a href="https://gamehood.uk/games/metal-slug-x/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/metal-slug-x.webp" alt="" loading="lazy"><b>Metal Slug X unblocked</b><small>PlayStation · 1999</small></a></li>
+          <li><a href="https://gamehood.uk/games/quake-3/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/quake-3.webp" alt="" loading="lazy"><b>Quake III Arena unblocked</b><small>PC · 1999</small></a></li>
+          <li><a href="https://gamehood.uk/games/resident-evil-2/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/resident-evil-2.webp" alt="" loading="lazy"><b>Resident Evil 2 (Dual Shock) unblocked</b><small>PlayStation · 1999</small></a></li>
+          <li><a href="https://gamehood.uk/games/webxash-cs/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/webxash-cs.webp" alt="" loading="lazy"><b>WebXash CS &amp; Half-Life unblocked</b><small>PC · 2000</small></a></li>
+          <li><a href="https://gamehood.uk/games/cs-surf/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/cs-surf.webp" alt="" loading="lazy"><b>CS Surf unblocked</b><small>PC · 2015</small></a></li>
+          <li><a href="https://gamehood.uk/games/halo-ce-mobile/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/halo-ce-mobile.webp" alt="" loading="lazy"><b>Halo CE: Mobile Edition unblocked</b><small>PC · 2001</small></a></li>
+          <li><a href="https://gamehood.uk/games/quake-1/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/quake-1.webp" alt="" loading="lazy"><b>Quake 1 unblocked</b><small>PC · 1996</small></a></li>
+          <li><a href="https://gamehood.uk/games/time-crisis/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/time-crisis.webp" alt="" loading="lazy"><b>Time Crisis unblocked</b><small>PlayStation · 1997</small></a></li>
+        </ul>
+        <ul class="gp-links">
+          <li><a href="https://gamehood.uk/games/bo1-zombies/" onclick="return openGame(this.href)">Black Ops Zombies unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/counter-strike/" onclick="return openGame(this.href)">CS 1.6 unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/halo-ce/" onclick="return openGame(this.href)">Halo: Combat Evolved unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/half-life/" onclick="return openGame(this.href)">Half-Life unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/doom/" onclick="return openGame(this.href)">DOOM unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/time-crisis-ii-project-titan/" onclick="return openGame(this.href)">Time Crisis: Project Titan unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/gunnail/" onclick="return openGame(this.href)">GunNail unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/project-horned-owl/" onclick="return openGame(this.href)">Project: Horned Owl unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/raphero/" onclick="return openGame(this.href)">Rapid Hero unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/cybernator/" onclick="return openGame(this.href)">Cybernator unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/gbusters/" onclick="return openGame(this.href)">Gang Busters unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/redcoats/" onclick="return openGame(this.href)">Redcoats: For King and Country unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/call-of-duty-modern-warfare-2/" onclick="return openGame(this.href)">Call of Duty: Modern Warfare 2 unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/counter-strike-source-bunnyhop-bunnyhop-lol/" onclick="return openGame(this.href)">Counter-Strike: Source Bunnyhop (bunnyhop.lol) unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/counter-strike-source-surf-surfd/" onclick="return openGame(this.href)">Counter-Strike: Source Surf (Surfd) unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/doom-multiplayer-silent-space-marine/" onclick="return openGame(this.href)">Doom Multiplayer (Silent Space Marine) unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/half-life-and-counter-strike-1-6-webxash/" onclick="return openGame(this.href)">Half-Life and Counter-Strike 1.6 (WebXash) unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/halo-combat-evolved-mobile-hcemobile/" onclick="return openGame(this.href)">Halo: Combat Evolved Mobile (HCEMobile) unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/moon-black-ops-zombies-vel-gg/" onclick="return openGame(this.href)">Moon (Black Ops Zombies, vel.gg) unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/nacht-der-untoten/" onclick="return openGame(this.href)">Nacht der Untoten unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/netquake-io/" onclick="return openGame(this.href)">NetQuake.io unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/quake-ii-q2-pieter-com/" onclick="return openGame(this.href)">Quake II (q2.pieter.com) unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/quakeworld-q1-pieter-com/" onclick="return openGame(this.href)">QuakeWorld (q1.pieter.com) unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/return-to-castle-wolfenstein-rtcw-pieter-com/" onclick="return openGame(this.href)">Return to Castle Wolfenstein (rtcw.pieter.com) unblocked</a></li>
+        </ul>
+        <p class="gp-more"><a href="https://gamehood.uk/categories/shooter/" onclick="return openGame(this.href)">All 67 shooting games and fps games on GameHood →</a></p>
+      </div>
+
+      <div class="gp-section" id="gp-racing">
+        <h2>Unblocked racing games <span>43</span></h2>
+        <ul class="gp-cards">
+          <li><a href="https://gamehood.uk/games/road-rash/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/road-rash.webp" alt="" loading="lazy"><b>Road Rash unblocked</b><small>PlayStation · 1999</small></a></li>
+          <li><a href="https://gamehood.uk/games/road-rash-jailbreak/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/road-rash-jailbreak.webp" alt="" loading="lazy"><b>Road Rash: Jailbreak unblocked</b><small>Game Boy Advance · 2003</small></a></li>
+          <li><a href="https://gamehood.uk/games/nfs-hot-pursuit/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/nfs-hot-pursuit.webp" alt="" loading="lazy"><b>Need for Speed III: Hot Pursuit unblocked</b><small>PlayStation · 1999</small></a></li>
+          <li><a href="https://gamehood.uk/games/nfs-high-stakes/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/nfs-high-stakes.webp" alt="" loading="lazy"><b>Need for Speed: High Stakes unblocked</b><small>PlayStation · 1999</small></a></li>
+          <li><a href="https://gamehood.uk/games/ford-racing/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/ford-racing.webp" alt="" loading="lazy"><b>Ford Racing unblocked</b><small>PlayStation · 2001</small></a></li>
+          <li><a href="https://gamehood.uk/games/smugglers-run/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/smugglers-run.webp" alt="" loading="lazy"><b>Smuggler&#x27;s Run unblocked</b><small>Game Boy Advance · 2002</small></a></li>
+          <li><a href="https://gamehood.uk/games/touge-densetsu-saisoku-battle/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/touge-densetsu-saisoku-battle.webp" alt="" loading="lazy"><b>Touge Densetsu: Saisoku Battle unblocked</b><small>Super Nintendo · 1996</small></a></li>
+          <li><a href="https://gamehood.uk/games/tank-racer/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/tank-racer.webp" alt="" loading="lazy"><b>Tank Racer unblocked</b><small>PlayStation · 1999</small></a></li>
+        </ul>
+        <ul class="gp-links">
+          <li><a href="https://gamehood.uk/games/nfs-most-wanted/" onclick="return openGame(this.href)">NFS Most Wanted unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/bravo-air-race/" onclick="return openGame(this.href)">Bravo Air Race unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/teleoperator/" onclick="return openGame(this.href)">Teleoperator unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/roadster-rally/" onclick="return openGame(this.href)">Roadster Rally unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/nfs-underground-2-online/" onclick="return openGame(this.href)">NFS Underground 2 unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/super-mario-kart-remake/" onclick="return openGame(this.href)">Super Mario Kart Remake unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/burnout-3-online-conduce-gratis-en-el-navegador/" onclick="return openGame(this.href)">Burnout 3 unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/gran-turismo-4-online/" onclick="return openGame(this.href)">Gran Turismo 4 unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/downhill-domination-online/" onclick="return openGame(this.href)">Downhill Domination unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/f1-06-online-formula-one-06/" onclick="return openGame(this.href)">F1 06 Online (Formula One 06) unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/af-sim-racing/" onclick="return openGame(this.href)">AF Sim Racing unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/play-mariokart64js-in-your-browser/" onclick="return openGame(this.href)">MarioKart64JS unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/diddy-kong-racing/" onclick="return openGame(this.href)">Diddy Kong Racing unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/flatout-2-web/" onclick="return openGame(this.href)">FlatOut 2 unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/nfs-carbon-online-multiplayer/" onclick="return openGame(this.href)">NFS Carbon Online: multiplayer unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/nfs-underground-browser-edition/" onclick="return openGame(this.href)">NFS Underground unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/underground-2-revived/" onclick="return openGame(this.href)">Underground 2 Revived unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/gran-turismo/" onclick="return openGame(this.href)">Gran Turismo unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/f1-2012/" onclick="return openGame(this.href)">F1 2012 unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/driver/" onclick="return openGame(this.href)">Driver unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/need-for-speed-porsche-unleashed/" onclick="return openGame(this.href)">Need for Speed: Porsche Unleashed unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/nfs-hot-pursuit-2/" onclick="return openGame(this.href)">NFS: Hot Pursuit 2 unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/tokyo-drift/" onclick="return openGame(this.href)">Tokyo Drift unblocked</a></li>
+          <li><a href="https://gamehood.uk/games/forza-horizon-2-online/" onclick="return openGame(this.href)">Forza Horizon 2 unblocked</a></li>
+        </ul>
+        <p class="gp-more"><a href="https://gamehood.uk/categories/racing/" onclick="return openGame(this.href)">All 43 racing games on GameHood →</a></p>
+      </div>
+
+      <div class="gp-section" id="gp-sports">
+        <h2>Unblocked sports and football games <span>45</span></h2>
+        <ul class="gp-cards">
+          <li><a href="https://gamehood.uk/games/pes-6/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/pes-6.webp" alt="" loading="lazy"><b>Pro Evolution Soccer 6 (PES 6) unblocked</b><small>2006</small></a></li>
+          <li><a href="https://gamehood.uk/games/nba-live-2003/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/nba-live-2003.webp" alt="" loading="lazy"><b>NBA Live 2003 unblocked</b><small>PlayStation · 1999</small></a></li>
+          <li><a href="https://gamehood.uk/games/turfmast/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/turfmast.webp" alt="" loading="lazy"><b>Neo Turf Masters unblocked</b><small>Arcade · 1996</small></a></li>
+          <li><a href="https://gamehood.uk/games/ssideki2/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/ssideki2.webp" alt="" loading="lazy"><b>Super Sidekicks 2 unblocked</b><small>Arcade · 1994</small></a></li>
+          <li><a href="https://gamehood.uk/games/ultimate-winter-games/" onclick="return openGame(this.href)"><img src="https://gamehood.uk/assets/site/covers/ultimate-winter-games.webp" alt="" loading="lazy"><b>Ultimate Winter Games unblocked</b><small>Game Boy Advance · 2003</small></a></li>
+          <li><a href="https://gamehood.uk/games/speedball-2-brutal-deluxe/" onclick="return openGame(this.href)"><b>Speedball 2: Brutal Deluxe unblocked</b></a></li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div class="settings-container" id="settings-container">
+      <h1 style="text-align:center; margin-bottom:30px; color:var(--accent);">⚙️ Settings</h1>
+      <div style="margin-bottom:30px;">
+        <h3 style="margin-bottom:8px;">Theme Color</h3>
+        <input type="color" id="theme-color" value="#67e8f9" onchange="updateThemeColor(this.value)">
+      </div>
+      <div style="margin-bottom:30px;">
+        <h3 style="margin-bottom:8px;">Tab Name</h3>
+        <input type="text" id="site-title-input" placeholder="GHOSTFACE GAMES" style="width:100%; padding:14px; border-radius:9999px; background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2); color:white;">
+        <button onclick="updateSiteTitle()" style="margin-top:10px;">Update Tab Name</button>
+      </div>
+      <div style="display:flex; gap:12px; flex-wrap:wrap;">
+        <button onclick="signOut()" style="background:#334155;">Sign Out</button>
+        <button onclick="resetAllSettings()" style="background:#ef4444;">Reset Everything</button>
+      </div>
+    </div>
+
+    <!-- Community Chat -->
+    <div class="chat-container" id="chat-container">
+      <div style="width:260px; background:rgba(10,10,12,0.95); padding:20px; border-right:1px solid rgba(255,255,255,0.1);">
+        <button onclick="createNewChatRoom()" style="width:100%; padding:14px; margin-bottom:20px;">+ Create New Chat</button>
+        <div id="room-list" style="overflow-y:auto;"></div>
+      </div>
+      <div style="flex:1; display:flex; flex-direction:column;">
+        <div style="padding:20px; background:rgba(0,0,0,0.3); display:flex; justify-content:space-between; align-items:center;">
+          <div id="current-room-name" style="font-weight:600;">Select a chat</div>
+          <button onclick="inviteToChat()" style="padding:10px 20px; font-size:14px;">Invite Friends</button>
+        </div>
+        <div id="chat-messages" style="flex:1; padding:20px; overflow-y:auto; display:flex; flex-direction:column; gap:12px;"></div>
+        <div style="padding:20px; display:flex; gap:12px; background:rgba(0,0,0,0.3);">
+          <input type="text" id="chat-input" placeholder="Type a message..."
+                 onkeypress="if(event.key==='Enter') sendChatMessage()"
+                 style="flex:1; padding:14px 24px; border-radius:9999px; background:rgba(255,255,255,0.1); border:2px solid var(--accent); color:white;">
+          <button onclick="sendChatMessage()" style="padding:14px 28px;">Send</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Proxy Iframe -->
+  <iframe id="results" sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-modals allow-downloads"></iframe>
+  <button class="close-results" id="closeBtn" onclick="closeResults()" style="display:none;">✕ Close</button>
+
+  <div class="bubbles" id="bubbles"></div>
+
+  <script>
+    // ====================== CORE NAVIGATION ======================
+    function hideAll() {
+      const pages = ["proxy-container", "ai-container", "game-container", "settings-container", "chat-container"];
+      pages.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = "none";
+      });
+      closeResults();
+    }
+
+    function toggleDashboard() {
+      const dashboard = document.getElementById("dashboard");
+      const main = document.getElementById("main-content");
+      if (dashboard && main) {
+        dashboard.classList.toggle("open");
+        main.classList.toggle("shifted");
+      }
+    }
+
+    function setActiveLink(id) {
+      document.querySelectorAll(".dashboard-item").forEach(link => link.classList.remove("active"));
+      const link = document.getElementById(id);
+      if (link) link.classList.add("active");
+    }
+
+    function goToProxy()    { hideAll(); document.getElementById("proxy-container").style.display = "block"; setActiveLink("proxy-link"); document.getElementById("searchInput").focus(); }
+    function goToAI()       { hideAll(); document.getElementById("ai-container").style.display = "flex"; setActiveLink("ai-link"); }
+    function goToGame()     { hideAll(); document.getElementById("game-container").style.display = "block"; setActiveLink("game-link"); }
+    function goToSettings() { hideAll(); document.getElementById("settings-container").style.display = "block"; setActiveLink("settings-link"); }
+    function goToChat()     { hideAll(); document.getElementById("chat-container").style.display = "flex"; setActiveLink("chat-link"); loadChatRooms(); }
+
+    // ====================== PROXY & GAMES ======================
+    let currentEngine = "bing";
+    const engines = {
+      bing: "https://www.bing.com/search?q=",
+      google: "https://www.google.com/search?q=",
+      ddg: "https://duckduckgo.com/?q="
+    };
+
+    document.querySelectorAll('.engine-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.engine-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentEngine = btn.getAttribute('data-engine');
+      });
+    });
+
+    function performSearch() {
+      const input = document.getElementById("searchInput");
+      if (!input) return;
+      let query = input.value.trim();
+      if (!query) return;
+      showResults(engines[currentEngine] + encodeURIComponent(query));
+    }
+
+    function goToURL() {
+      const input = document.getElementById("searchInput");
+      if (!input) return;
+      let url = input.value.trim();
+      if (!url) return;
+      if (!url.startsWith("http")) url = "https://" + url;
+      showResults(url);
+    }
+
+    function openGame(url) {
+      showResults(url);
+      return false;
+    }
+
+    function showResults(src) {
+      const frame = document.getElementById("results");
+      if (frame) {
+        frame.src = src;
+        frame.style.display = "block";
+      }
+      const closeBtn = document.getElementById("closeBtn");
+      if (closeBtn) closeBtn.style.display = "block";
+    }
+
+    function closeResults() {
+      const frame = document.getElementById("results");
+      if (frame) frame.style.display = "none";
+      const closeBtn = document.getElementById("closeBtn");
+      if (closeBtn) closeBtn.style.display = "none";
+    }
+
+    // ====================== SIGN IN (WITH MEMORY) ======================
+    function handleAuth() {
+      const userEl = document.getElementById("auth-username");
+      const passEl = document.getElementById("auth-password");
+      const errEl = document.getElementById("auth-error");
+      const username = userEl.value.trim();
+      const password = passEl.value;
+
+      if (!username || !password) {
+        errEl.textContent = "Please enter both a username and password.";
+        return;
+      }
+
+      const accounts = JSON.parse(localStorage.getItem("gf_accounts") || "{}");
+      if (accounts[username]) {
+        if (accounts[username] !== password) {
+          errEl.textContent = "Incorrect password for this account.";
+          return;
+        }
+      } else {
+        accounts[username] = password;
+        localStorage.setItem("gf_accounts", JSON.stringify(accounts));
+      }
+
+      localStorage.setItem("gf_current_user", username);
+      errEl.textContent = "";
+      document.getElementById("auth-overlay").style.display = "none";
+      goToProxy();
+    }
+
+    function checkSession() {
+      const currentUser = localStorage.getItem("gf_current_user");
+      const overlay = document.getElementById("auth-overlay");
+      if (currentUser && overlay) {
+        overlay.style.display = "none";
+      } else if (overlay) {
+        overlay.style.display = "flex";
+      }
+    }
+
+    function signOut() {
+      localStorage.removeItem("gf_current_user");
+      document.getElementById("auth-password").value = "";
+      document.getElementById("auth-overlay").style.display = "flex";
+    }
+
+    // ====================== BACKGROUND BUBBLES ======================
+    function createBubbles() {
+      const container = document.getElementById("bubbles");
+      if (!container) return;
+      for (let i = 0; i < 50; i++) {
+        let bubble = document.createElement("span");
+        let size = Math.random() * 40 + 14;
+        bubble.style.width = size + "px";
+        bubble.style.height = size + "px";
+        bubble.style.left = Math.random() * 100 + "%";
+        bubble.style.animationDuration = (8 + Math.random() * 20) + "s";
+        bubble.style.animationDelay = Math.random() * 15 + "s";
+        container.appendChild(bubble);
+      }
+    }
+
+    // ====================== OTHER FEATURES ======================
+    function sendAIMessage() {
+      const input = document.getElementById("aiInput");
+      const box = document.getElementById("chatBox");
+      if (!input || !box || !input.value.trim()) return;
+      const msg = input.value.trim();
+      box.innerHTML += `<div style="margin-bottom:12px;"><b>You:</b> ${msg}</div>`;
+      box.innerHTML += `<div style="margin-bottom:12px; color:var(--accent);"><b>AI:</b> Thanks for asking about "${msg}"! (Connect an API key to enable live AI replies.)</div>`;
+      input.value = "";
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function updateThemeColor(color) {
+      document.documentElement.style.setProperty('--accent', color);
+    }
+
+    function updateSiteTitle() {
+      const title = document.getElementById("site-title-input").value || "GHOSTFACE GAMES";
+      document.title = title;
+    }
+
+    function resetAllSettings() {
+      location.reload();
+    }
+
+    function loadChatRooms() {
+      const list = document.getElementById("room-list");
+      if (list) list.innerHTML = "<p style='color:#888; padding:10px;'>No chats yet.<br>Create one above.</p>";
+    }
+
+    function createNewChatRoom() {
+      const list = document.getElementById("room-list");
+      const roomName = "General Chat " + (list.children.length + 1);
+      if (list) {
+        const el = document.createElement("div");
+        el.textContent = "# " + roomName;
+        el.style.cssText = "padding:10px; border-radius:8px; cursor:pointer; background:rgba(255,255,255,0.08); margin-bottom:8px;";
+        el.onclick = () => document.getElementById("current-room-name").textContent = roomName;
+        list.appendChild(el);
+      }
+    }
+
+    function sendChatMessage() {
+      const input = document.getElementById("chat-input");
+      const box = document.getElementById("chat-messages");
+      if (input && box && input.value.trim()) {
+        const div = document.createElement("div");
+        div.textContent = "You: " + input.value.trim();
+        div.style.cssText = "padding:10px 14px; background:rgba(103,232,249,0.15); border-radius:12px; align-self:flex-end;";
+        box.appendChild(div);
+        input.value = "";
+      }
+    }
+
+    function inviteToChat() {
+      const box = document.getElementById("chat-messages");
+      if (box) {
+        const div = document.createElement("div");
+        div.textContent = "Invite link copied to clipboard (demo mode).";
+        div.style.cssText = "color:#a8a8b0; font-size:13px;";
+        box.appendChild(div);
+      }
+    }
+
+    // ====================== INIT ======================
+    window.onload = function() {
+      hideAll();
+      goToProxy();
+      createBubbles();
+      checkSession();
+
+      document.addEventListener("click", (e) => {
+        const dashboard = document.getElementById("dashboard");
+        const menuBtn = document.querySelector(".menu-btn");
+        if (dashboard && menuBtn && !dashboard.contains(e.target) && !menuBtn.contains(e.target)) {
+          dashboard.classList.remove("open");
+          const main = document.getElementById("main-content");
+          if (main) main.classList.remove("shifted");
+        }
+      });
+
+      console.log("%c✅ GHOSTFACE GAMES is now fully working - all pages accessible!", "color:#67e8f9; font-size:14px");
+    };
+  </script>
+</body>
+</html>
